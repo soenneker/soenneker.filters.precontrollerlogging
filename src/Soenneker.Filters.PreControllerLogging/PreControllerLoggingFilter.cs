@@ -20,7 +20,7 @@ public sealed class PreControllerLoggingFilterAttribute : ActionFilterAttribute,
     /// <param name="context">The context.</param>
     /// <param name="next">The next.</param>
     /// <returns>A task that represents the asynchronous operation.</returns>
-    public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    public override Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         context.HttpContext.Items[ApiConstants.ControllerHitFlag] = true;
 
@@ -28,17 +28,20 @@ public sealed class PreControllerLoggingFilterAttribute : ActionFilterAttribute,
         {
             var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<PreControllerLoggingFilterAttribute>>();
 
-            var invalidFields = new List<string>();
-            foreach (KeyValuePair<string, Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry> entry in context.ModelState)
+            if (logger.IsEnabled(LogLevel.Warning))
             {
-                if (entry.Value is { Errors.Count: > 0 })
-                    invalidFields.Add(entry.Key);
-            }
+                var invalidFields = new List<string>();
+                foreach (KeyValuePair<string, Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry> entry in context.ModelState)
+                {
+                    if (entry.Value is { Errors.Count: > 0 })
+                        invalidFields.Add(entry.Key);
+                }
 
-            logger.LogWarning("Model validation failed for {Method} {Path}. Invalid fields: {InvalidFields}", context.HttpContext.Request.Method,
-                context.HttpContext.Request.Path, invalidFields);
+                logger.LogWarning("Model validation failed for {Method} {Path}. Invalid fields: {InvalidFields}", context.HttpContext.Request.Method,
+                    context.HttpContext.Request.Path, invalidFields);
+            }
         }
 
-        await base.OnActionExecutionAsync(context, next).ConfigureAwait(false);
+        return base.OnActionExecutionAsync(context, next);
     }
 }
