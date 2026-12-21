@@ -1,4 +1,6 @@
 ﻿using Soenneker.Filters.PreControllerLogging.Abstract;
+using System;
+using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -14,6 +16,12 @@ namespace Soenneker.Filters.PreControllerLogging;
 /// <inheritdoc cref="IPreControllerLoggingFilter" />
 public sealed class PreControllerLoggingFilterAttribute : ActionFilterAttribute, IPreControllerLoggingFilter
 {
+    private static readonly object _controllerHit = true;
+    private static readonly Action<ILogger, string, PathString, List<string>, Exception?> _logInvalid =
+        LoggerMessage.Define<string, PathString, List<string>>(LogLevel.Warning, default,
+            "Model validation failed for {Method} {Path}. Invalid fields: {InvalidFields}",
+            new LogDefineOptions { SkipEnabledCheck = true });
+
     /// <summary>
     /// Executes the on action execution async operation.
     /// </summary>
@@ -22,7 +30,7 @@ public sealed class PreControllerLoggingFilterAttribute : ActionFilterAttribute,
     /// <returns>A task that represents the asynchronous operation.</returns>
     public override Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        context.HttpContext.Items[ApiConstants.ControllerHitFlag] = true;
+        context.HttpContext.Items[ApiConstants.ControllerHitFlag] = _controllerHit;
 
         if (!context.ModelState.IsValid)
         {
@@ -37,8 +45,8 @@ public sealed class PreControllerLoggingFilterAttribute : ActionFilterAttribute,
                         invalidFields.Add(entry.Key);
                 }
 
-                logger.LogWarning("Model validation failed for {Method} {Path}. Invalid fields: {InvalidFields}", context.HttpContext.Request.Method,
-                    context.HttpContext.Request.Path, invalidFields);
+                _logInvalid(logger, context.HttpContext.Request.Method,
+                    context.HttpContext.Request.Path, invalidFields, null);
             }
         }
 
