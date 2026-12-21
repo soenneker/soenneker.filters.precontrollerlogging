@@ -38,7 +38,7 @@ public sealed class PreControllerLoggingFilterAttribute : ActionFilterAttribute,
 
             if (logger.IsEnabled(LogLevel.Warning))
             {
-                var invalidFields = new List<string>();
+                var invalidFields = new List<string>(Math.Min(context.ModelState.ErrorCount, context.ModelState.Count));
                 foreach (KeyValuePair<string, Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry> entry in context.ModelState)
                 {
                     if (entry.Value is { Errors.Count: > 0 })
